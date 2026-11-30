@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cantón de Cartago - Mapa de mosaicos</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    html, body { height: 100%; margin: 0; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+    #mapa { position: absolute; inset: 0; background: #f2efe9; }
+    .panel {
+      background: rgba(255,255,255,0.93); padding: 10px 12px; border-radius: 6px;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.3); font-size: 13px; line-height: 1.35; color: #333;
+    }
+    .panel h1 { font-size: 16px; margin: 0 0 2px; }
+    .panel .sub { font-size: 12px; color: #666; }
+    .leyenda { max-width: 230px; }
+    .leyenda h2 { font-size: 13px; margin: 8px 0 4px; }
+    .leyenda h2:first-child { margin-top: 0; }
+    .fila { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+    .linea { width: 26px; height: 0; border-top-width: 3px; border-top-style: solid; flex: none; }
+    .caja { width: 18px; height: 12px; flex: none; }
+    .leyenda img { width: 14px; height: 14px; flex: none; }
+    .nota { font-size: 11px; color: #777; margin-top: 6px; }
+    .zoom { font-weight: bold; }
+    #btn-leyenda { cursor: pointer; font-weight: bold; user-select: none; }
+    #cuerpo { max-height: calc(100vh - 170px); overflow-y: auto; margin-top: 6px; padding-right: 4px; }
+    @media (max-width: 600px) { .leyenda { max-width: 180px; font-size: 12px; } .panel h1 { font-size: 14px; } }
+  </style>
+</head>
+<body>
+<div id="mapa"></div>
+<script>
+  // Area del canton (WGS84) y del casco central con zoom 17
+  var limites = L.latLngBounds([9.5938, -84.0981], [9.9812, -83.7553]);
+  var centro17 = L.latLngBounds([9.845, -83.945], [9.885, -83.895]);
+
+  var mapa = L.map('mapa', {
+    minZoom: 10,
+    maxZoom: 17,
+    maxBounds: limites.pad(0.15),
+    maxBoundsViscosity: 0.8
+  }).setView([9.864, -83.919], 13);
+
+  var atrib = 'Mapa: TileMill (Mapnik) | Datos: &copy; colaboradores de OpenStreetMap, ' +
+              'Distritos_CR, hitos geodésicos | P. Ruiz Z., SIG - TEC 2026';
+
+  // Mosaicos generados con TileMill (directorio z/x/y, esquema XYZ).
+  // Zoom 10-16 para todo el canton; en zoom 17 fuera del centro se amplian los de zoom 16.
+  L.tileLayer('tiles/{z}/{x}/{y}.png', {
+    minZoom: 10, maxZoom: 17, maxNativeZoom: 16,
+    bounds: limites, attribution: atrib
+  }).addTo(mapa);
+
+  // Zoom 17 nativo solo en el casco central
+  L.tileLayer('tiles/{z}/{x}/{y}.png', {
+    minZoom: 17, maxZoom: 17, bounds: centro17
+  }).addTo(mapa);
+
+  L.control.scale({ metric: true, imperial: false }).addTo(mapa);
+
+  // Titulo
+  var titulo = L.control({ position: 'topright' });
+  titulo.onAdd = function () {
+    var d = L.DomUtil.create('div', 'panel');
+    d.innerHTML = '<h1>Cantón de Cartago</h1><div class="sub">Mapa de mosaicos · ' +
+                  'zoom <span class="zoom" id="z">' + mapa.getZoom() + '</span> de 10–17</div>';
+    return d;
+  };
+  titulo.addTo(mapa);
+  mapa.on('zoomend', function () { document.getElementById('z').textContent = mapa.getZoom(); });
+
+  // Leyenda (HTML con los mismos colores e iconos del estilo; no es una capa vectorial)
+  var leyenda = L.control({ position: 'bottomright' });
+  leyenda.onAdd = function () {
+    var d = L.DomUtil.create('div', 'panel leyenda');
+    L.DomEvent.disableClickPropagation(d);
+    L.DomEvent.disableScrollPropagation(d);
+    var ico = function (n, t) { return '<div class="fila"><img src="icons/' + n + '.svg" alt="">' + t + '</div>'; };
+    var lin = function (c, t, e) { return '<div class="fila"><span class="linea" style="border-top-color:' + c + (e ? ';border-top-style:' + e : '') + '"></span>' + t + '</div>'; };
+    var caj = function (f, b, t, e) { return '<div class="fila"><span class="caja" style="background:' + f + ';border:2px ' + (e || 'solid') + ' ' + b + '"></span>' + t + '</div>'; };
+    d.innerHTML =
+      '<div id="btn-leyenda">Leyenda ▾</div><div id="cuerpo">' +
+      '<h2>Límites y áreas</h2>' +
+      lin('#b71c1c', 'Límite cantonal') + lin('#6d6875', 'Distrito', 'dashed') +
+      caj('rgba(165,214,167,.6)', '#388e3c', 'Parque (zoom 13+)') +
+      caj('rgba(200,230,168,.6)', '#9fca7c', 'Zona verde (13+)', 'dotted') +
+      caj('rgba(232,217,240,.6)', '#7b1fa2', 'Plaza pública (14+)', 'dashed') +
+      '<h2>Vías y agua</h2>' +
+      lin('#e8743b', 'Carretera nacional (trunk)') + lin('#f3a04b', 'Primaria') +
+      lin('#f7cf5e', 'Secundaria') + lin('#e6d47a', 'Terciaria') +
+      lin('#c8c0b4', 'Calle (14+)') + lin('#4f8fd6', 'Río (12+)') + lin('#7fb3e8', 'Quebrada (14+)') +
+      lin('#c9ab84', 'Curvas: 200 m (10–11), 100 m (12–13), 50 m (14–15), 20 m (16+)') +
+      '<h2>Puntos de interés</h2>' +
+      ico('poblado', 'Poblado') + ico('hospital', 'Hospital (13+)') + ico('clinica', 'Clínica / EBAIS (14+)') +
+      ico('escuela', 'Escuela / colegio (14+)') + ico('universidad', 'Universidad') + ico('kinder', 'Kínder') +
+      ico('gasolinera', 'Gasolinera (14+)') + ico('hotel', 'Hotel (14+)') + ico('banco', 'Banco (15+)') +
+      '<h2>Comercios (16+)</h2>' +
+      ico('supermercado', 'Supermercado') + ico('minisuper', 'Minisúper') + ico('restaurante', 'Restaurante') +
+      ico('comida_rapida', 'Comida rápida') + ico('cafe', 'Café') + ico('farmacia', 'Farmacia') +
+      ico('ropa', 'Ropa / calzado') + ico('panaderia', 'Panadería') + ico('taller', 'Taller / repuestos') +
+      ico('ferreteria', 'Ferretería') + ico('centro_comercial', 'Centro comercial') + ico('belleza', 'Belleza') +
+      ico('comercio', 'Otro comercio') +
+      '<div class="nota">Entre paréntesis: zoom desde el que aparece.</div></div>';
+    return d;
+  };
+  leyenda.addTo(mapa);
+  var cuerpo = document.getElementById('cuerpo');
+  if (window.innerWidth < 600 || window.innerHeight < 700) cuerpo.style.display = 'none';
+  document.getElementById('btn-leyenda').onclick = function () {
+    cuerpo.style.display = cuerpo.style.display === 'none' ? '' : 'none';
+  };
+</script>
+</body>
+</html>
